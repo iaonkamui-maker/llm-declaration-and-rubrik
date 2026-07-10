@@ -1,0 +1,624 @@
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="utf-8" />
+  <title>LLM Declarations & Rubric – Web App (PWA)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0e1420">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+
+  <!-- UI libs via CDN -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+
+  <style>
+    :root { --bg:#0e1420; --card:#141c2b; --soft:#1b263a; --text:#e8eef9; --accent:#57b2ff; }
+    *{box-sizing:border-box} body{margin:0;font-family:Inter,system-ui; color:var(--text); background:var(--bg);}
+    header{padding:22px 20px; background:linear-gradient(90deg,#111a2a, #0f1731); border-bottom:1px solid #24324d; display:flex; align-items:center; gap:12px; justify-content:space-between}
+    h1{margin:0; font-size:18px}
+    .install-btn{display:none;background:var(--accent);color:#00122b;border:none;padding:8px 12px;border-radius:10px;font-weight:700;cursor:pointer}
+    .wrap{max-width:1100px;margin:20px auto;padding:0 16px}
+    .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+    .tab{padding:10px 14px;border-radius:12px;background:var(--soft);cursor:pointer;user-select:none}
+    .tab.active{background:var(--accent);color:#00122b;font-weight:700}
+    .grid{display:grid;gap:14px}
+    @media(min-width:900px){ .grid-2{grid-template-columns:1fr 1fr} .grid-3{grid-template-columns:1fr 1fr 1fr}}
+    .card{background:var(--card);border:1px solid #1f2a40;border-radius:16px;padding:16px}
+    .card h2{margin:0 0 12px 0;font-size:18px}
+    label{font-size:13px;opacity:.9}
+    input[type="text"],input[type="number"],select,textarea{width:100%;padding:10px 12px;margin-top:4px;border-radius:10px;border:1px solid #2a3956;background:#0f1726;color:var(--text)}
+    textarea{min-height:72px}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .btn{background:var(--accent);color:#00122b;border:none;padding:10px 14px;border-radius:10px;font-weight:700;cursor:pointer}
+    .btn.ghost{background:#0f1726;color:var(--text);border:1px solid #2a3956}
+    .btn-group{display:flex;gap:8px;flex-wrap:wrap}
+    table{width:100%;border-collapse:collapse;font-size:13px}
+    th,td{padding:8px 10px;border-bottom:1px solid #223250}
+    th{text-align:left;color:#bcd3ff}
+    .kpi{background:#0f1726;border:1px solid #2a3956;border-radius:14px;padding:12px}
+    .kpi h3{margin:0;font-size:13px;opacity:.8}
+    .kpi .val{font-weight:800;font-size:22px;margin-top:6px}
+    .filterbar{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:10px 0 14px}
+    .filterbar .field{min-width:180px;flex:1}
+    .mini-note{font-size:12px;opacity:.78;margin-top:6px}
+    .legend-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+    .pill{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;border:1px solid #2a3956;background:#0f1726;font-size:12px}
+    .dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+    .signal-good{color:#9ae6b4}
+    .signal-warn{color:#f6e05e}
+    .signal-bad{color:#fc8181}
+    .kpi.good{border-color:#24543f}
+    .kpi.warn{border-color:#6b5a1e}
+    .kpi.bad{border-color:#6f2632}
+    .flag-card{padding:10px 12px;border:1px solid #2a3956;border-radius:12px;background:#0f1726;margin-bottom:8px}
+    .flag-card.good{border-color:#24543f;background:#0f1b17}
+    .flag-card.warn{border-color:#6b5a1e;background:#1f1b0f}
+    .flag-card.bad{border-color:#6f2632;background:#231117}
+    footer{opacity:.7;font-size:12px;text-align:center;padding:18px}
+  </style>
+</head>
+<body>
+<header>
+  <h1>LLM Declarations & Rubric — Web App (PWA)</h1>
+  <button id="installBtn" class="install-btn">➕ Εγκατάσταση εφαρμογής</button>
+</header>
+
+<div class="wrap">
+  <div class="tabs">
+    <div class="tab active" data-panel="panel-declare">📝 Δήλωση Φοιτητή</div>
+    <div class="tab" data-panel="panel-rubric">✅ Ρουμπρίκα Διδάσκοντα</div>
+    <div class="tab" data-panel="panel-steps">🧩 Βήματα / Παραδόσεις</div>
+    <div class="tab" data-panel="panel-visual">🫧 Bubbles</div>
+    <div class="tab" data-panel="panel-dashboard">📊 JS Dashboard</div>
+    <div class="tab" data-panel="panel-export">📥 Εξαγωγή CSV</div>
+  </div>
+
+  <!-- Φόρμα Δήλωσης -->
+  <section id="panel-declare" class="card">
+    <h2>Δήλωση Υπεύθυνης Χρήσης LLM (Φοιτητές)</h2>
+    <div class="grid grid-2">
+      <div><label>ΑΜ / Student ID</label><input id="d_student" type="text" placeholder="s001"></div>
+      <div><label>Μάθημα</label><input id="d_course" type="text" value="AIEDU101"></div>
+      <div><label>Εργασία</label><input id="d_assignment" type="text" value="A1"></div>
+      <div><label>Στάδιο</label>
+        <select id="d_stage">
+          <option>ideation</option><option>literature</option><option>drafting</option><option>revision</option><option>documentation</option><option>reflection</option>
+        </select></div>
+      <div><label>Εργαλείο</label>
+        <select id="d_tool">
+          <option>ChatGPT</option><option>Grammarly</option><option>BingCopilot</option><option>Perplexity</option><option>Claude</option>
+        </select></div>
+      <div><label>Ένταση (0–100)</label><input id="d_intensity" type="number" min="0" max="100" value="50"></div>
+      <div class="row">
+        <div><label>Επαληθεύσεις (comma-sep)</label><input id="d_validation" type="text" value="source-check"></div>
+        <div><label>Χρόνος (auto)</label><input id="d_time" type="text" disabled placeholder="auto"></div>
+      </div>
+    </div>
+    <div class="btn-group" style="margin-top:12px">
+      <button class="btn" onclick="addDeclaration()">Προσθήκη δήλωσης</button>
+      <button class="btn ghost" onclick="clearDeclarations()">Καθαρισμός</button>
+      <button class="btn ghost" onclick="seedDemo()">Φόρτωση demo</button>
+    </div>
+    <h3 style="margin-top:16px">Τρέχουσες δηλώσεις</h3>
+    <div id="dec-table"></div>
+  </section>
+
+  <!-- Ρουμπρίκα -->
+  <section id="panel-rubric" class="card" hidden>
+    <h2>Ρουμπρίκα Υπεύθυνης Χρήσης (Διδάσκοντες)</h2>
+    <div class="grid grid-2">
+      <div><label>Student ID</label><input id="r_student" type="text" placeholder="s001"></div>
+      <div><label>course_id</label><input id="r_course" type="text" value="AIEDU101"></div>
+      <div><label>assignment_id</label><input id="r_assignment" type="text" value="A1"></div>
+      <div><label>Κριτήριο</label>
+        <select id="r_criterion"><option>transparency</option><option>originality</option><option>documentation</option><option>reflection</option></select></div>
+      <div><label>criterion_filled (0/1)</label><input id="r_filled" type="number" min="0" max="1" value="1"></div>
+      <div><label>criterion_score (0–100)</label><input id="r_score" type="number" min="0" max="100" value="80"></div>
+      <div><label>compliance_score (0–100)</label><input id="r_compliance" type="number" min="0" max="100" value="85"></div>
+      <div><label>scored_at (auto)</label><input id="r_time" type="text" disabled placeholder="auto"></div>
+    </div>
+    <div class="btn-group" style="margin-top:12px">
+      <button class="btn" onclick="addRubric()">Καταχώριση γραμμής</button>
+      <button class="btn ghost" onclick="clearRubric()">Καθαρισμός</button>
+    </div>
+    <h3 style="margin-top:16px">Τρέχουσες γραμμές ρουμπρίκας</h3>
+    <div id="rub-table"></div>
+  </section>
+
+  <!-- Βήματα -->
+  <section id="panel-steps" class="card" hidden>
+    <h2>Βήματα / Παραδόσεις</h2>
+    <div class="grid grid-2">
+      <div><label>Student ID</label><input id="s_student" type="text" placeholder="s001"></div>
+      <div><label>course_id</label><input id="s_course" type="text" value="AIEDU101"></div>
+      <div><label>assignment_id</label><input id="s_assignment" type="text" value="A1"></div>
+      <div><label>step</label><select id="s_step"><option>outline</option><option>draft</option><option>checks</option><option>final</option></select></div>
+      <div><label>approved (0/1)</label><input id="s_approved" type="number" min="0" max="1" value="1"></div>
+      <div><label>comments</label><input id="s_comments" type="text" placeholder="π.χ. needs edits"></div>
+    </div>
+    <div class="btn-group" style="margin-top:12px">
+      <button class="btn" onclick="addStep()">Καταχώριση βήματος</button>
+      <button class="btn ghost" onclick="clearSteps()">Καθαρισμός</button>
+    </div>
+    <h3 style="margin-top:16px">Τρέχοντα βήματα</h3>
+    <div id="steps-table"></div>
+  </section>
+
+  <!-- Bubbles -->
+  <section id="panel-visual" class="card" hidden>
+    <h2>🫧 Bubbles Visualization</h2>
+    <div class="filterbar">
+      <div class="field"><label>Φίλτρο μαθήματος</label><select id="v_courseFilter"><option value="all">Όλα τα μαθήματα</option></select></div>
+      <div class="field"><label>Φίλτρο φοιτητή</label><select id="v_studentFilter"><option value="all">Όλοι οι φοιτητές</option></select></div>
+      <div><button class="btn ghost" onclick="resetVisualFilters()">Καθαρισμός φίλτρων</button></div>
+    </div>
+    <canvas id="bubbleChart" height="120"></canvas>
+    <div class="legend-row">
+      <span class="pill"><span class="dot" style="background:#6ee7b7"></span> Good practice</span>
+      <span class="pill"><span class="dot" style="background:#fbbf24"></span> Needs guidance</span>
+      <span class="pill"><span class="dot" style="background:#f87171"></span> Red flag</span>
+    </div>
+    <div class="mini-note">Οι οδηγοί τεταρτημορίων χωρίζουν το γράφημα σε δύο βασικούς άξονες: ένταση χρήσης και υπευθυνότητα/συμμόρφωση. Πάνω δεξιά εμφανίζονται οι πιο ώριμες πρακτικές, ενώ κάτω δεξιά οι περιπτώσεις που χρειάζονται άμεση παιδαγωγική παρέμβαση.</div>
+    <div class="btn-group" style="margin-top:10px">
+      <button class="btn" onclick="renderBubbles()">Ανανέωση</button>
+    </div>
+  </section>
+
+  <!-- JS Dashboard -->
+  <section id="panel-dashboard" class="card" hidden>
+    <h2>📊 JS Dashboard (KPIs & Γραφήματα)</h2>
+    <div class="filterbar">
+      <div class="field"><label>Φίλτρο μαθήματος</label><select id="db_courseFilter"><option value="all">Όλα τα μαθήματα</option></select></div>
+      <div class="field"><label>Φίλτρο φοιτητή</label><select id="db_studentFilter"><option value="all">Όλοι οι φοιτητές</option></select></div>
+      <div><button class="btn ghost" onclick="resetDashboardFilters()">Καθαρισμός φίλτρων</button></div>
+    </div>
+    <div id="dashboardSummary" class="mini-note"></div>
+    <div class="grid grid-3" style="margin-bottom:10px">
+      <div class="kpi"><h3>Δηλώσεις</h3><div id="kpiDec" class="val">0</div></div>
+      <div class="kpi"><h3>Γραμμές Ρουμπρίκας</h3><div id="kpiRub" class="val">0</div></div>
+      <div class="kpi"><h3>Φοιτητές με Δήλωση</h3><div id="kpiStu" class="val">0</div></div>
+      <div class="kpi"><h3>Completeness rate</h3><div id="kpiComplete" class="val">0%</div></div>
+      <div class="kpi"><h3>Verification rate</h3><div id="kpiVerify" class="val">0%</div></div>
+      <div class="kpi"><h3>Χρειάζονται καθοδήγηση</h3><div id="kpiFlagged" class="val">0</div></div>
+    </div>
+    <div class="grid grid-2">
+      <div class="card"><h3>Μέση ένταση LLM ανά στάδιο</h3><canvas id="cIntensity" height="120"></canvas></div>
+      <div class="card"><h3>Πληρότητα ρουμπρίκας ανά κριτήριο</h3><canvas id="cRubric" height="120"></canvas></div>
+    </div>
+    <div class="grid grid-2" style="margin-top:12px">
+      <div class="card"><h3>Δηλώσεις ανά μάθημα</h3><canvas id="cCourse" height="120"></canvas></div>
+      <div class="card"><h3>Μέση συμμόρφωση ανά μάθημα</h3><canvas id="cComplianceCourse" height="120"></canvas></div>
+    </div>
+    <div class="grid grid-2" style="margin-top:12px">
+      <div class="card"><h3>Χρήση εργαλείων</h3><canvas id="cTools" height="120"></canvas></div>
+      <div class="card"><h3>Περιπτώσεις που χρειάζονται καθοδήγηση</h3><div id="flaggedList" style="opacity:.9;min-height:120px"></div></div>
+    </div>
+    <div class="legend-row">
+      <span class="pill"><span class="dot" style="background:#6ee7b7"></span> Good practice</span>
+      <span class="pill"><span class="dot" style="background:#fbbf24"></span> Needs guidance</span>
+      <span class="pill"><span class="dot" style="background:#f87171"></span> Red flag</span>
+    </div>
+    <div class="card" style="margin-top:12px"><h3>Δηλώσεις ανά ημέρα</h3><canvas id="cTimeline" height="80"></canvas></div>
+    <div class="btn-group" style="margin-top:8px">
+      <button class="btn" onclick="renderDashboard()">Ανανέωση Dashboard</button>
+    </div>
+  </section>
+
+  <!-- Export -->
+  <section id="panel-export" class="card" hidden>
+    <h2>Εξαγωγή CSV</h2>
+    <div class="btn-group">
+      <button class="btn" onclick="exportCSV('declarations')">⬇ declarations.csv</button>
+      <button class="btn" onclick="exportCSV('rubric')">⬇ rubric.csv</button>
+      <button class="btn" onclick="exportCSV('steps')">⬇ steps.csv</button>
+      <button class="btn ghost" onclick="wipeAll()">♻ Εκκαθάριση όλων</button>
+    </div>
+  </section>
+
+  <footer>Made for MSc thesis — PWA, offline, no-install. Τα δεδομένα αποθηκεύονται τοπικά (localStorage).</footer>
+</div>
+
+<script>
+/* ---------- PWA: install button & service worker ---------- */
+let deferredPrompt;
+const installBtn = document.getElementById('installBtn');
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault(); deferredPrompt = e;
+  installBtn.style.display = 'inline-block';
+});
+installBtn.addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt(); await deferredPrompt.userChoice;
+  deferredPrompt = null; installBtn.style.display = 'none';
+});
+// register sw
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('service-worker.js').catch(()=>{});
+}
+
+/* ---------- Helpers / Storage ---------- */
+const LS_KEYS = { dec: "llm_dec", rub: "llm_rub", steps: "llm_steps" };
+const nowISO = () => new Date().toISOString().slice(0,19);
+const load = k => JSON.parse(localStorage.getItem(k) || "[]");
+const save = (k, arr) => localStorage.setItem(k, JSON.stringify(arr));
+function val(id){ return document.getElementById(id).value.trim(); }
+function table(elId, rows, cols){
+  const el = document.getElementById(elId);
+  if(!rows.length){ el.innerHTML = `<div style="opacity:.7">— κενό —</div>`; return; }
+  let thead = "<tr>" + cols.map(c=>`<th>${c}</th>`).join("") + "</tr>";
+  let body = rows.map(r=>"<tr>"+cols.map(c=>`<td>${(r[c]??"")}</td>`).join("")+"</tr>").join("");
+  el.innerHTML = `<div class="card" style="padding:0"><table>${thead}${body}</table></div>`;
+}
+
+/* ---------- Tabs ---------- */
+document.querySelectorAll('.tab').forEach(t=>{
+  t.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    document.querySelectorAll('section.card').forEach(s=>s.hidden=true);
+    document.getElementById(t.dataset.panel).hidden=false;
+    if (t.dataset.panel === 'panel-visual') renderBubbles();
+    if (t.dataset.panel === 'panel-dashboard') renderDashboard();
+  });
+});
+
+/* ---------- Declarations ---------- */
+function addDeclaration(){
+  const arr = load(LS_KEYS.dec);
+  const row = {
+    student_id: val('d_student'), course_id: val('d_course'), assignment_id: val('d_assignment'),
+    submitted_at: nowISO(), stage: val('d_stage'), tools_used: val('d_tool'),
+    llm_intensity: Number(val('d_intensity')), validation_actions: val('d_validation')
+  };
+  if(!row.student_id){ alert("Βάλε Student ID"); return; }
+  arr.push(row); save(LS_KEYS.dec, arr); renderDec(); document.getElementById('d_time').value = row.submitted_at;
+}
+function clearDeclarations(){ if(confirm("Σίγουρα;")){ save(LS_KEYS.dec, []); renderDec(); } }
+function renderDec(){ const cols = ["student_id","course_id","assignment_id","submitted_at","stage","tools_used","llm_intensity","validation_actions"]; table("dec-table", load(LS_KEYS.dec), cols); }
+
+/* ---------- Rubric ---------- */
+function addRubric(){
+  const arr = load(LS_KEYS.rub);
+  const row = {
+    student_id: val('r_student'), course_id: val('r_course'), assignment_id: val('r_assignment'),
+    scored_at: nowISO(), criterion: val('r_criterion'), criterion_filled: Number(val('r_filled')),
+    criterion_score: Number(val('r_score')), compliance_score: Number(val('r_compliance')),
+  };
+  if(!row.student_id){ alert("Βάλε Student ID"); return; }
+  arr.push(row); save(LS_KEYS.rub, arr); renderRub(); document.getElementById('r_time').value = row.scored_at;
+}
+function clearRubric(){ if(confirm("Σίγουρα;")){ save(LS_KEYS.rub, []); renderRub(); } }
+function renderRub(){ const cols = ["student_id","course_id","assignment_id","scored_at","criterion","criterion_filled","criterion_score","compliance_score"]; table("rub-table", load(LS_KEYS.rub), cols); }
+
+/* ---------- Steps ---------- */
+function addStep(){
+  const arr = load(LS_KEYS.steps);
+  const row = {
+    student_id: val('s_student'), course_id: val('s_course'), assignment_id: val('s_assignment'),
+    step: val('s_step'), submitted_at: nowISO(), approved: Number(val('s_approved')), comments: val('s_comments')
+  };
+  if(!row.student_id){ alert("Βάλε Student ID"); return; }
+  arr.push(row); save(LS_KEYS.steps, arr); renderSteps();
+}
+function clearSteps(){ if(confirm("Σίγουρα;")){ save(LS_KEYS.steps, []); renderSteps(); } }
+function renderSteps(){ const cols = ["student_id","course_id","assignment_id","step","submitted_at","approved","comments"]; table("steps-table", load(LS_KEYS.steps), cols); }
+
+/* ---------- Export CSV ---------- */
+function exportCSV(which){
+  let data=[], fields=[];
+  if(which==='declarations'){ data=load(LS_KEYS.dec); fields=["student_id","course_id","assignment_id","submitted_at","stage","tools_used","llm_intensity","validation_actions"]; }
+  if(which==='rubric'){ data=load(LS_KEYS.rub); fields=["student_id","course_id","assignment_id","scored_at","criterion","criterion_filled","criterion_score","compliance_score"]; }
+  if(which==='steps'){ data=load(LS_KEYS.steps); fields=["student_id","course_id","assignment_id","step","submitted_at","approved","comments"]; }
+  const csv = Papa.unparse({fields, data: data.map(r=>fields.map(f=>r[f]??""))});
+  download(csv, which + ".csv", "text/csv");
+}
+function download(content, fileName, mime){
+  const blob = new Blob([content], {type: mime});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fileName; a.click(); URL.revokeObjectURL(a.href);
+}
+function wipeAll(){ if(confirm("Εκκαθάριση όλων;")){ Object.values(LS_KEYS).forEach(k=>localStorage.removeItem(k)); renderDec(); renderRub(); renderSteps(); } }
+
+/* ---------- Filters / shared helpers ---------- */
+function uniqueSorted(arr){ return [...new Set(arr.filter(Boolean))].sort(); }
+function ensureSelectOptions(selectId, values, allLabel){
+  const el = document.getElementById(selectId); if(!el) return;
+  const current = el.value || 'all';
+  el.innerHTML = `<option value="all">${allLabel}</option>` + values.map(v=>`<option value="${v}">${v}</option>`).join('');
+  el.value = values.includes(current) ? current : 'all';
+}
+function populateFilterOptions(dec, rub){
+  const courses = uniqueSorted([...dec.map(r=>r.course_id), ...rub.map(r=>r.course_id)]);
+  const students = uniqueSorted([...dec.map(r=>r.student_id), ...rub.map(r=>r.student_id)]);
+  ensureSelectOptions('v_courseFilter', courses, 'Όλα τα μαθήματα');
+  ensureSelectOptions('v_studentFilter', students, 'Όλοι οι φοιτητές');
+  ensureSelectOptions('db_courseFilter', courses, 'Όλα τα μαθήματα');
+  ensureSelectOptions('db_studentFilter', students, 'Όλοι οι φοιτητές');
+}
+function applyFilters(dec, rub, courseValue, studentValue){
+  const decFiltered = dec.filter(r => (courseValue==='all' || r.course_id===courseValue) && (studentValue==='all' || r.student_id===studentValue));
+  const rubFiltered = rub.filter(r => (courseValue==='all' || r.course_id===courseValue) && (studentValue==='all' || r.student_id===studentValue));
+  return {decFiltered, rubFiltered};
+}
+function classifySignal(avgIntensity, avgCompliance, verificationRate){
+  if (avgIntensity >= 70 && (avgCompliance < 60 || verificationRate < 50)) return 'bad';
+  if (avgCompliance < 70 || verificationRate < 70) return 'warn';
+  return 'good';
+}
+function signalMeta(signal){
+  if(signal==='bad') return {label:'Red flag', color:'#f87171'};
+  if(signal==='warn') return {label:'Needs guidance', color:'#fbbf24'};
+  return {label:'Good practice', color:'#6ee7b7'};
+}
+function resetVisualFilters(){
+  document.getElementById('v_courseFilter').value='all';
+  document.getElementById('v_studentFilter').value='all';
+  renderBubbles();
+}
+function resetDashboardFilters(){
+  document.getElementById('db_courseFilter').value='all';
+  document.getElementById('db_studentFilter').value='all';
+  renderDashboard();
+}
+
+/* ---------- Bubbles (Chart.js) ---------- */
+let bubbleChart;
+function renderBubbles(){
+  const dec = load(LS_KEYS.dec), rub = load(LS_KEYS.rub);
+  populateFilterOptions(dec, rub);
+  const courseValue = document.getElementById('v_courseFilter')?.value || 'all';
+  const studentValue = document.getElementById('v_studentFilter')?.value || 'all';
+  const {decFiltered, rubFiltered} = applyFilters(dec, rub, courseValue, studentValue);
+  const byStudent = {};
+  decFiltered.forEach(r=>{ const k=r.student_id; if(!byStudent[k]) byStudent[k]={intens:[],dec_count:0,rubric_rows:0,comp:[],verified:0}; byStudent[k].intens.push(+r.llm_intensity||0); byStudent[k].dec_count++; if(hasMeaningfulVerification(r.validation_actions)) byStudent[k].verified++; });
+  rubFiltered.forEach(r=>{ const k=r.student_id; if(!byStudent[k]) byStudent[k]={intens:[],dec_count:0,rubric_rows:0,comp:[],verified:0}; byStudent[k].comp.push(+r.compliance_score||0); byStudent[k].rubric_rows++; });
+  const grouped = Object.entries(byStudent).map(([s,o])=>{
+    const avgIntensity = Math.round(avg(o.intens)*10)/10;
+    const avgCompliance = Math.round(avg(o.comp)*10)/10;
+    const verificationRate = pct(o.verified, o.dec_count);
+    const signal = classifySignal(avgIntensity, avgCompliance, verificationRate);
+    const meta = signalMeta(signal);
+    return {label:s,x:avgIntensity,y:avgCompliance,r:Math.max(8,(o.dec_count+o.rubric_rows)*4),signal,signalLabel:meta.label,color:meta.color,verificationRate};
+  });
+  const ctx=document.getElementById('bubbleChart'); if(bubbleChart) bubbleChart.destroy();
+  bubbleChart=new Chart(ctx,{type:'bubble',data:{datasets:[
+      {type:'line', label:'Intensity guide', data:[{x:70,y:0},{x:70,y:100}], borderColor:'rgba(255,255,255,.22)', borderDash:[6,6], borderWidth:1, pointRadius:0},
+      {type:'line', label:'Responsibility guide', data:[{x:0,y:70},{x:100,y:70}], borderColor:'rgba(255,255,255,.22)', borderDash:[6,6], borderWidth:1, pointRadius:0},
+      {label:'Students', data:grouped.map(d=>({x:d.x,y:d.y,r:d.r,_label:d.label,_signal:d.signalLabel,_vr:d.verificationRate})), borderWidth:1, backgroundColor:grouped.map(d=>d.color+'99'), borderColor:grouped.map(d=>d.color)}]},
+    options:{scales:{x:{title:{text:'Μέση Ένταση',display:true},min:0,max:100,grid:{color:'rgba(255,255,255,.06)'}},y:{title:{text:'Μέση Συμμόρφωση',display:true},min:0,max:100,grid:{color:'rgba(255,255,255,.06)'}}},plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.raw._label} — Intensity:${ctx.raw.x}, Compliance:${ctx.raw.y}, Verification:${ctx.raw._vr}%, ${ctx.raw._signal}`}}}}});
+}
+
+/* ---------- JS Dashboard (KPIs + charts) ---------- */
+let c1,c2,c3,c4,c5,c6;
+const avg = a => a.length ? a.reduce((x,y)=>x+y,0)/a.length : 0;
+const pct = (num, den) => den ? Math.round((num/den)*100) : 0;
+function hasMeaningfulVerification(actions=''){
+  const a = String(actions || '').toLowerCase();
+  if(!a.trim()) return false;
+  const negative = ['no-explicit-checks','no-source-check','no-style-check','generic-prompts-only','auto-generated-refs-only'];
+  if (negative.some(x => a.includes(x))) return false;
+  const positive = ['check','cross','doi','manual','review','plagiarism','verify','verification','source','notes','journal','reference-manager'];
+  return positive.some(x => a.includes(x));
+}
+function isCompleteDeclaration(r){
+  return !!(r.student_id && r.course_id && r.assignment_id && r.stage && r.tools_used && String(r.llm_intensity) !== '' && r.validation_actions);
+}
+function setKpiSignal(valueId, signal){
+  const box = document.getElementById(valueId)?.closest('.kpi');
+  if(!box) return;
+  box.classList.remove('good','warn','bad');
+  box.classList.add(signal);
+}
+function buildFlaggedStudents(dec, rub){
+  const map = {};
+  dec.forEach(r=>{
+    const k=r.student_id;
+    if(!map[k]) map[k]={courses:new Set(), intens:[], verified:0, dec:0, comp:[]};
+    map[k].courses.add(r.course_id);
+    map[k].intens.push(+r.llm_intensity||0);
+    map[k].dec += 1;
+    if(hasMeaningfulVerification(r.validation_actions)) map[k].verified += 1;
+  });
+  rub.forEach(r=>{
+    const k=r.student_id;
+    if(!map[k]) map[k]={courses:new Set(), intens:[], verified:0, dec:0, comp:[]};
+    map[k].courses.add(r.course_id);
+    map[k].comp.push(+r.compliance_score||0);
+  });
+  return Object.entries(map).map(([student_id,o])=>{
+    const avgIntensity = Math.round(avg(o.intens));
+    const avgCompliance = Math.round(avg(o.comp));
+    const verificationRate = pct(o.verified, o.dec);
+    const signal = classifySignal(avgIntensity, avgCompliance, verificationRate);
+    let note = 'Σταθερή εικόνα.';
+    if (signal === 'bad') note = 'Υψηλή ένταση με χαμηλή συμμόρφωση/επαλήθευση.';
+    else if (signal === 'warn') note = 'Θέλει πιο σαφή τεκμηρίωση ή συστηματικότερους ελέγχους.';
+    return {student_id, course_id:[...o.courses].join(', '), avgIntensity, avgCompliance, verificationRate, signal, level:signalMeta(signal).label, note};
+  }).sort((a,b)=> ({bad:0,warn:1,good:2}[a.signal]-{bad:0,warn:1,good:2}[b.signal]));
+}
+function renderDashboard(){
+  const decAll = load(LS_KEYS.dec), rubAll = load(LS_KEYS.rub);
+  populateFilterOptions(decAll, rubAll);
+  const courseValue = document.getElementById('db_courseFilter')?.value || 'all';
+  const studentValue = document.getElementById('db_studentFilter')?.value || 'all';
+  const {decFiltered:dec, rubFiltered:rub} = applyFilters(decAll, rubAll, courseValue, studentValue);
+
+  // KPIs
+  document.getElementById('kpiDec').innerText = dec.length.toString();
+  document.getElementById('kpiRub').innerText = rub.length.toString();
+  document.getElementById('kpiStu').innerText = [...new Set(dec.map(r=>r.student_id))].length;
+  document.getElementById('kpiComplete').innerText = pct(dec.filter(isCompleteDeclaration).length, dec.length) + '%';
+  document.getElementById('kpiVerify').innerText = pct(dec.filter(r=>hasMeaningfulVerification(r.validation_actions)).length, dec.length) + '%';
+  const flagged = buildFlaggedStudents(dec, rub);
+  const nonGood = flagged.filter(x=>x.signal!=='good');
+  document.getElementById('kpiFlagged').innerText = nonGood.length.toString();
+  document.getElementById('dashboardSummary').innerHTML = `Εμφανίζονται <b>${dec.length}</b> δηλώσεις και <b>${rub.length}</b> γραμμές ρουμπρίκας για φίλτρα: <b>${courseValue==='all'?'όλα τα μαθήματα':courseValue}</b> / <b>${studentValue==='all'?'όλοι οι φοιτητές':studentValue}</b>.`;
+  setKpiSignal('kpiComplete', Number(document.getElementById('kpiComplete').innerText.replace('%','')) >= 80 ? 'good' : 'warn');
+  setKpiSignal('kpiVerify', Number(document.getElementById('kpiVerify').innerText.replace('%','')) >= 70 ? 'good' : 'warn');
+  setKpiSignal('kpiFlagged', nonGood.length === 0 ? 'good' : (flagged.some(x=>x.signal==='bad') ? 'bad' : 'warn'));
+
+  // Intensity by stage
+  const stages = ["ideation","literature","drafting","revision","documentation","reflection"];
+  const m = {}; stages.forEach(s=>m[s]=[]);
+  dec.forEach(r=>{ if(m[r.stage]) m[r.stage].push(+r.llm_intensity||0); });
+  const data1 = stages.map(s=>Math.round(avg(m[s])*10)/10);
+  const el1 = document.getElementById('cIntensity'); if(c1) c1.destroy();
+  c1 = new Chart(el1,{type:'bar', data:{labels:stages, datasets:[{label:'Μέση ένταση', data:data1}]}, options:{plugins:{legend:{display:false}}, scales:{y:{min:0,max:100}}}});
+
+  // Rubric completeness by criterion (mean of criterion_filled)
+  const crits = ["transparency","originality","documentation","reflection"];
+  const mm = {}; crits.forEach(c=>mm[c]=[]);
+  rub.forEach(r=>{ if(mm[r.criterion]) mm[r.criterion].push(+r.criterion_filled||0); });
+  const data2 = crits.map(c=>Math.round(avg(mm[c])*100));
+  const el2 = document.getElementById('cRubric'); if(c2) c2.destroy();
+  c2 = new Chart(el2,{type:'bar', data:{labels:crits, datasets:[{label:'Πληρότητα %', data:data2}]}, options:{plugins:{legend:{display:false}}, scales:{y:{min:0,max:100}}}});
+
+  // Declarations by course
+  const decByCourse = {};
+  dec.forEach(r=>{ decByCourse[r.course_id]=(decByCourse[r.course_id]||0)+1; });
+  const courseLabels = Object.keys(decByCourse).sort();
+  const el4 = document.getElementById('cCourse'); if(c4) c4.destroy();
+  c4 = new Chart(el4,{type:'bar', data:{labels:courseLabels, datasets:[{label:'Δηλώσεις', data:courseLabels.map(c=>decByCourse[c])}]}, options:{plugins:{legend:{display:false}}}});
+
+  // Mean compliance by course
+  const compByCourse = {};
+  rub.forEach(r=>{ if(!compByCourse[r.course_id]) compByCourse[r.course_id]=[]; compByCourse[r.course_id].push(+r.compliance_score||0); });
+  const compCourseLabels = [...new Set([...courseLabels, ...Object.keys(compByCourse)])].sort();
+  const el5 = document.getElementById('cComplianceCourse'); if(c5) c5.destroy();
+  c5 = new Chart(el5,{type:'bar', data:{labels:compCourseLabels, datasets:[{label:'Μέση συμμόρφωση', data:compCourseLabels.map(c=>Math.round(avg(compByCourse[c]||[])))}]}, options:{plugins:{legend:{display:false}}, scales:{y:{min:0,max:100}}}});
+
+  // Tool usage
+  const byTool = {};
+  dec.forEach(r=>{ byTool[r.tools_used]=(byTool[r.tools_used]||0)+1; });
+  const toolLabels = Object.keys(byTool);
+  const el6 = document.getElementById('cTools'); if(c6) c6.destroy();
+  c6 = new Chart(el6,{type:'doughnut', data:{labels:toolLabels, datasets:[{data:toolLabels.map(t=>byTool[t])}]}, options:{plugins:{legend:{position:'bottom'}}}});
+
+  // Declarations over time (per day)
+  const byDay = {};
+  dec.forEach(r=>{ const d=(r.submitted_at||'').slice(0,10); if(!d) return; byDay[d]=(byDay[d]||0)+1; });
+  const labels = Object.keys(byDay).sort(); const values = labels.map(d=>byDay[d]);
+  const el3 = document.getElementById('cTimeline'); if(c3) c3.destroy();
+  c3 = new Chart(el3,{type:'line', data:{labels:labels, datasets:[{label:'Δηλώσεις', data:values, tension:.25}]}, options:{plugins:{legend:{display:false}}}});
+
+  // Flagged list
+  const flaggedEl = document.getElementById('flaggedList');
+  if(!flagged.length){
+    flaggedEl.innerHTML = '<div style="opacity:.7">Δεν υπάρχουν διαθέσιμα δεδομένα για τα επιλεγμένα φίλτρα.</div>';
+  } else {
+    flaggedEl.innerHTML = flagged.map(x => `
+      <div class="flag-card ${x.signal}">
+        <div style="font-weight:700">${x.student_id} <span style="opacity:.75;font-weight:400">(${x.course_id})</span></div>
+        <div style="font-size:13px;opacity:.9;margin-top:4px">Ένταση: <b>${x.avgIntensity}</b> | Συμμόρφωση: <b>${x.avgCompliance}</b> | Verification: <b>${x.verificationRate}%</b></div>
+        <div style="font-size:13px;opacity:.9;margin-top:4px"><span class="signal-${x.signal}"><b>${x.level}</b></span> — ${x.note}</div>
+      </div>
+    `).join('');
+  }
+}
+
+/* ---------- Demo seed & initial render ---------- */
+function seedDemo() {
+  // --- DEMO Δηλώσεις φοιτητών (declarations) ---
+  const demoDec = [
+    // Καλοί, υπεύθυνοι χρήστες (υψηλή ένταση + υψηλή συμμόρφωση)
+    {student_id:"s001",course_id:"AIEDU101",assignment_id:"THESIS",submitted_at:"2025-03-01T10:15:00",stage:"ideation",tools_used:"ChatGPT",llm_intensity:35,validation_actions:"manual-notes;source-check"},
+    {student_id:"s001",course_id:"AIEDU101",assignment_id:"THESIS",submitted_at:"2025-03-05T18:20:00",stage:"drafting",tools_used:"ChatGPT",llm_intensity:70,validation_actions:"compare-with-articles;plagiarism-check"},
+
+    {student_id:"s002",course_id:"AIEDU101",assignment_id:"THESIS",submitted_at:"2025-03-02T11:42:00",stage:"literature",tools_used:"Perplexity",llm_intensity:60,validation_actions:"doi-lookup;cross-check"},
+    {student_id:"s002",course_id:"AIEDU101",assignment_id:"THESIS",submitted_at:"2025-03-06T14:10:00",stage:"documentation",tools_used:"BingCopilot",llm_intensity:55,validation_actions:"reference-manager;manual-verification"},
+
+    {student_id:"s003",course_id:"SPECED201",assignment_id:"THESIS",submitted_at:"2025-03-03T09:05:00",stage:"drafting",tools_used:"ChatGPT",llm_intensity:65,validation_actions:"co-writing-with-notes;source-check"},
+    {student_id:"s003",course_id:"SPECED201",assignment_id:"THESIS",submitted_at:"2025-03-07T19:30:00",stage:"revision",tools_used:"Grammarly",llm_intensity:40,validation_actions:"manual-review"},
+
+    // Υψηλή ένταση, χαμηλή συμμόρφωση → χρειάζεται παρέμβαση
+    {student_id:"s004",course_id:"SPECED201",assignment_id:"THESIS",submitted_at:"2025-03-02T17:30:00",stage:"drafting",tools_used:"ChatGPT",llm_intensity:90,validation_actions:"generic-prompts-only"},
+    {student_id:"s004",course_id:"SPECED201",assignment_id:"THESIS",submitted_at:"2025-03-04T21:00:00",stage:"drafting",tools_used:"ChatGPT",llm_intensity:95,validation_actions:"no-explicit-checks"},
+
+    {student_id:"s005",course_id:"LING303",assignment_id:"THESIS",submitted_at:"2025-03-04T13:20:00",stage:"drafting",tools_used:"ChatGPT",llm_intensity:88,validation_actions:"minimal-edits;no-source-check"},
+    {student_id:"s005",course_id:"LING303",assignment_id:"THESIS",submitted_at:"2025-03-06T09:10:00",stage:"documentation",tools_used:"ChatGPT",llm_intensity:80,validation_actions:"auto-generated-refs-only"},
+
+    // Μέτρια χρήση, μέτρια συμμόρφωση (γκρι ζώνη)
+    {student_id:"s006",course_id:"LING303",assignment_id:"THESIS",submitted_at:"2025-03-05T18:47:00",stage:"ideation",tools_used:"ChatGPT",llm_intensity:30,validation_actions:"brainstorm-on-paper"},
+    {student_id:"s006",course_id:"LING303",assignment_id:"THESIS",submitted_at:"2025-03-08T16:15:00",stage:"literature",tools_used:"ChatGPT",llm_intensity:55,validation_actions:"follow-up-checks-limited"},
+
+    {student_id:"s007",course_id:"PSYCH410",assignment_id:"THESIS",submitted_at:"2025-03-06T09:55:00",stage:"ideation",tools_used:"ChatGPT",llm_intensity:25,validation_actions:"define-hypotheses;manual-selection"},
+    {student_id:"s007",course_id:"PSYCH410",assignment_id:"THESIS",submitted_at:"2025-03-10T17:40:00",stage:"reflection",tools_used:"ChatGPT",llm_intensity:45,validation_actions:"reflection-journal"},
+
+    // Πολύ χαμηλή χρήση, αλλά και χαμηλή συμμόρφωση (π.χ. κακή τεκμηρίωση)
+    {student_id:"s008",course_id:"PSYCH410",assignment_id:"THESIS",submitted_at:"2025-03-07T12:33:00",stage:"documentation",tools_used:"BingCopilot",llm_intensity:20,validation_actions:"quick-ref-generation"},
+    {student_id:"s008",course_id:"PSYCH410",assignment_id:"THESIS",submitted_at:"2025-03-09T20:22:00",stage:"documentation",tools_used:"BingCopilot",llm_intensity:30,validation_actions:"no-style-check"},
+
+    // Χρήση κυρίως για γλωσσική επιμέλεια (χαμηλή ένταση, υψηλή συμμόρφωση)
+    {student_id:"s009",course_id:"DATA450",assignment_id:"THESIS",submitted_at:"2025-03-08T11:27:00",stage:"revision",tools_used:"Grammarly",llm_intensity:25,validation_actions:"grammar-only;manual-review"},
+    {student_id:"s009",course_id:"DATA450",assignment_id:"THESIS",submitted_at:"2025-03-11T19:59:00",stage:"revision",tools_used:"Grammarly",llm_intensity:30,validation_actions:"final-language-pass"},
+
+    {student_id:"s010",course_id:"DATA450",assignment_id:"THESIS",submitted_at:"2025-03-09T09:15:00",stage:"ideation",tools_used:"ChatGPT",llm_intensity:40,validation_actions:"choose-dashboard-metrics"},
+    {student_id:"s010",course_id:"DATA450",assignment_id:"THESIS",submitted_at:"2025-03-13T18:05:00",stage:"drafting",tools_used:"ChatGPT",llm_intensity:65,validation_actions:"describe-dashboard;source-check"}
+  ];
+
+  // --- DEMO Ρουμπρίκα (rubric) ---
+  const demoRub = [
+    // s001 – υψηλή ένταση, πολύ καλή συμμόρφωση
+    {student_id:"s001",course_id:"AIEDU101",assignment_id:"THESIS",scored_at:"2025-03-15T10:00:00",criterion:"transparency",criterion_filled:1,criterion_score:88,compliance_score:90},
+    {student_id:"s001",course_id:"AIEDU101",assignment_id:"THESIS",scored_at:"2025-03-15T10:00:00",criterion:"documentation",criterion_filled:1,criterion_score:92,compliance_score:90},
+    {student_id:"s001",course_id:"AIEDU101",assignment_id:"THESIS",scored_at:"2025-03-15T10:00:00",criterion:"reflection",criterion_filled:1,criterion_score:85,compliance_score:90},
+
+    // s002 – υπεύθυνη χρήση, καλή τεκμηρίωση
+    {student_id:"s002",course_id:"AIEDU101",assignment_id:"THESIS",scored_at:"2025-03-15T11:00:00",criterion:"transparency",criterion_filled:1,criterion_score:80,compliance_score:82},
+    {student_id:"s002",course_id:"AIEDU101",assignment_id:"THESIS",scored_at:"2025-03-15T11:00:00",criterion:"documentation",criterion_filled:1,criterion_score:86,compliance_score:82},
+    {student_id:"s002",course_id:"AIEDU101",assignment_id:"THESIS",scored_at:"2025-03-15T11:00:00",criterion:"originality",criterion_filled:1,criterion_score:78,compliance_score:82},
+
+    // s003 – καλή αλλά όχι τέλεια συμμόρφωση
+    {student_id:"s003",course_id:"SPECED201",assignment_id:"THESIS",scored_at:"2025-03-16T09:30:00",criterion:"transparency",criterion_filled:1,criterion_score:75,compliance_score:76},
+    {student_id:"s003",course_id:"SPECED201",assignment_id:"THESIS",scored_at:"2025-03-16T09:30:00",criterion:"documentation",criterion_filled:1,criterion_score:80,compliance_score:76},
+
+    // s004 – ΥΨΗΛΗ ένταση, ΧΑΜΗΛΗ συμμόρφωση → κόκκινη σημαία
+    {student_id:"s004",course_id:"SPECED201",assignment_id:"THESIS",scored_at:"2025-03-16T11:00:00",criterion:"transparency",criterion_filled:0,criterion_score:30,compliance_score:35},
+    {student_id:"s004",course_id:"SPECED201",assignment_id:"THESIS",scored_at:"2025-03-16T11:00:00",criterion:"originality",criterion_filled:0,criterion_score:25,compliance_score:35},
+
+    // s005 – επίσης υψηλή ένταση, χαμηλή τεκμηρίωση
+    {student_id:"s005",course_id:"LING303",assignment_id:"THESIS",scored_at:"2025-03-17T10:15:00",criterion:"transparency",criterion_filled:0,criterion_score:40,compliance_score:42},
+    {student_id:"s005",course_id:"LING303",assignment_id:"THESIS",scored_at:"2025-03-17T10:15:00",criterion:"documentation",criterion_filled:0,criterion_score:35,compliance_score:42},
+
+    // s006 – μέτρια χρήση, μέτρια συμμόρφωση (γκρι περιοχή)
+    {student_id:"s006",course_id:"LING303",assignment_id:"THESIS",scored_at:"2025-03-17T12:00:00",criterion:"transparency",criterion_filled:1,criterion_score:65,compliance_score:60},
+    {student_id:"s006",course_id:"LING303",assignment_id:"THESIS",scored_at:"2025-03-17T12:00:00",criterion:"documentation",criterion_filled:0,criterion_score:55,compliance_score:60},
+
+    // s007 – χαμηλή/μέτρια ένταση, αρκετά καλή συμμόρφωση
+    {student_id:"s007",course_id:"PSYCH410",assignment_id:"THESIS",scored_at:"2025-03-18T09:20:00",criterion:"transparency",criterion_filled:1,criterion_score:78,compliance_score:80},
+    {student_id:"s007",course_id:"PSYCH410",assignment_id:"THESIS",scored_at:"2025-03-18T09:20:00",criterion:"reflection",criterion_filled:1,criterion_score:82,compliance_score:80},
+
+    // s008 – χαμηλή ένταση, αλλά κακή τεκμηρίωση (θέλει δουλειά)
+    {student_id:"s008",course_id:"PSYCH410",assignment_id:"THESIS",scored_at:"2025-03-18T11:45:00",criterion:"documentation",criterion_filled:0,criterion_score:40,compliance_score:45},
+    {student_id:"s008",course_id:"PSYCH410",assignment_id:"THESIS",scored_at:"2025-03-18T11:45:00",criterion:"originality",criterion_filled:1,criterion_score:55,compliance_score:45},
+
+    // s009 – χρήση για γλωσσική επιμέλεια, υψηλή συμμόρφωση
+    {student_id:"s009",course_id:"DATA450",assignment_id:"THESIS",scored_at:"2025-03-19T10:10:00",criterion:"transparency",criterion_filled:1,criterion_score:85,compliance_score:88},
+    {student_id:"s009",course_id:"DATA450",assignment_id:"THESIS",scored_at:"2025-03-19T10:10:00",criterion:"documentation",criterion_filled:1,criterion_score:90,compliance_score:88},
+
+    // s010 – μέτρια/υψηλή ένταση, καλή αλλά όχι τέλεια συμμόρφωση
+    {student_id:"s010",course_id:"DATA450",assignment_id:"THESIS",scored_at:"2025-03-19T12:30:00",criterion:"transparency",criterion_filled:1,criterion_score:75,compliance_score:78},
+    {student_id:"s010",course_id:"DATA450",assignment_id:"THESIS",scored_at:"2025-03-19T12:30:00",criterion:"reflection",criterion_filled:1,criterion_score:80,compliance_score:78}
+  ];
+
+  // Αποθήκευση στο localStorage
+  save(LS_KEYS.dec, demoDec);
+  save(LS_KEYS.rub, demoRub);
+  // Μπορούμε να καθαρίσουμε τα steps για καθαρό demo
+  save(LS_KEYS.steps, []);
+
+  // Ανανεώνουμε τις προβολές
+  renderDec();
+  if (typeof renderRub === "function") renderRub();
+  if (typeof renderSteps === "function") renderSteps();
+  if (typeof renderBubbles === "function") renderBubbles();
+  if (typeof renderDashboard === "function") renderDashboard();
+}
+</script>
+</body>
+</html>
